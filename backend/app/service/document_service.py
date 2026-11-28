@@ -1,36 +1,28 @@
 from collections.abc import AsyncGenerator
-import asyncio
+from pathlib import Path
 from uuid import uuid4
 
-from docx import Document as DocxDocument
 from fastapi import UploadFile
 from fastapi.sse import ServerSentEvent
-from pypdf import PdfReader
-from pathlib import Path
-from .constants import ALLOWED_EXTENSIONS, CHUNK_SIZE, SAVE_DIR, PROMPT_TEMPLATE
-from app.core.config import settings
+
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
 
+from app.core.config import settings
 from app.model.chat import ChatResponse, ChatSource
 from app.repository.document_repository import DocumentRepository
-from langchain_core.prompts import ChatPromptTemplate
-
-
-class UnsupportedFileTypeError(Exception):
-    def __init__(self, ext: str):
-        self.ext = ext
-        super().__init__(f"Unsupported file type: {ext}")
+from app.service.constants import PROMPT_TEMPLATE, SAVE_DIR
+from app.service.document_processor import DocumentProcessor, UnsupportedFileTypeError
 
 
 class DocumentService:
-    def __init__(self, repo: DocumentRepository):
+    def __init__(
+        self,
+        repo: DocumentRepository,
+        processor: DocumentProcessor | None = None,
+    ):
         self.repo = repo
-
-    def _validate_extension(self, filename: str) -> str:
-        ext = Path(filename).suffix.lower().lstrip(".")
-        if ext not in ALLOWED_EXTENSIONS:
-            raise UnsupportedFileTypeError(ext)
-        return ext
+        self.processor = processor if processor is not None else DocumentProcessor()
 
     def _sse(self, event: str, data: dict[str, object]) -> ServerSentEvent:
         return ServerSentEvent(event=event, data=data)
@@ -50,7 +42,7 @@ class DocumentService:
                 answer="I couldn't find a relevant passage in the indexed documents.",
                 sources=[],
             )
-        context_text = "\n\n---\n\n".join([doc.page_content for doc, _score in matches])
+        context_text = "\n\n---\n\n".join(doc.page_content for doc, _ in matches)
         prompt_template = ChatPromptTemplate.from_template(PROMPT_TEMPLATE)
         prompt = prompt_template.format(context=context_text, question=message)
 
@@ -75,46 +67,6 @@ class DocumentService:
     async def clear_index(self) -> None:
         await self.repo.clear()
 
-    async def _save_file(self, file: UploadFile, target: Path) -> int:
-        size = 0
-        with target.open("wb") as buf:
-            while chunk := await file.read(CHUNK_SIZE):
-                buf.write(chunk)
-                size += len(chunk)
-        return size
-
-    async def _parse(self, target: Path, ext: str) -> list[tuple[int, str]]:
-        """Extract page-level text. Runs the blocking parsers off the event loop."""
-        return await asyncio.to_thread(self._parse_sync, target, ext)
-
-    def _parse_sync(self, target: Path, ext: str) -> list[tuple[int, str]]:
-        if ext == "pdf":
-            return self._parse_pdf(target)
-        if ext == "docx":
-            return self._parse_docx(target)
-        raise UnsupportedFileTypeError(ext)
-
-    def _parse_pdf(self, target: Path) -> list[tuple[int, str]]:
-        reader = PdfReader(str(target))
-        pages: list[tuple[int, str]] = []
-        for page_num, page in enumerate(reader.pages, start=1):
-            try:
-                text = page.extract_text() or ""
-            except Exception:
-                text = ""
-            pages.append((page_num, text))
-        return pages
-
-    def _parse_docx(self, target: Path) -> list[tuple[int, str]]:
-        doc = DocxDocument(str(target))
-        text = "\n".join(p.text for p in doc.paragraphs if p.text.strip())
-        return [(1, text)] if text else []
-
-    async def _index(
-        self, pages: list[tuple[int, str]], name: str, doc_id: str
-    ) -> None:
-        await self.repo.add_document(doc_id, name, pages)
-
     async def _process_file(
         self,
         file: UploadFile,
@@ -123,7 +75,7 @@ class DocumentService:
         name = Path(file.filename).name
 
         try:
-            ext = self._validate_extension(name)
+            ext = self.processor.validate_extension(name)
         except UnsupportedFileTypeError as exc:
             yield self._error(name, str(exc))
             return
@@ -132,12 +84,12 @@ class DocumentService:
         target = SAVE_DIR / f"{doc_id}.{ext}"
 
         yield self._progress(name, "uploading", 0)
-        size = await self._save_file(file, target)
+        size = await self.processor.save_file(file, target)
         yield self._progress(name, "uploading", 100)
 
         yield self._progress(name, "parsing", 0)
         try:
-            pages = await self._parse(target, ext)
+            pages = await self.processor.parse(target, ext)
         except Exception as exc:
             target.unlink(missing_ok=True)
             yield self._error(name, f"Parse failed: {exc}")
@@ -146,7 +98,7 @@ class DocumentService:
 
         yield self._progress(name, "indexing", 0)
         try:
-            await self._index(pages, name, doc_id)
+            await self.repo.add_document(doc_id, name, pages)
         except Exception as exc:
             yield self._error(name, f"Index failed: {exc}")
             return
