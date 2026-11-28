@@ -34,6 +34,8 @@ interface FileProgressRowProps {
 
 export default function FileProgressRow({ file }: FileProgressRowProps) {
   const { name, sizeBytes, status, percent, errorMessage } = file;
+  const isProcessing =
+    status === "uploading" || status === "parsing" || status === "indexing";
 
   return (
     <li className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -45,6 +47,12 @@ export default function FileProgressRow({ file }: FileProgressRowProps) {
           <p className="truncate font-bold text-slate-900">{name}</p>
           <p className="text-sm text-slate-500">
             {formatFileSize(sizeBytes)} - {STATUS_LABEL[status]}
+            {isProcessing && (
+              <span
+                aria-hidden="true"
+                className="ml-2 inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent align-middle"
+              />
+            )}
           </p>
         </div>
         <span className="text-sm font-bold text-primary-700">{percent}%</span>

@@ -13,6 +13,10 @@ from app.model.chat import ChatResponse, ChatSource
 from app.repository.document_repository import DocumentRepository
 from app.service.constants import PROMPT_TEMPLATE, SAVE_DIR
 from app.service.document_processor import DocumentProcessor, UnsupportedFileTypeError
+from functools import lru_cache
+import asyncio
+from langchain_classic.retrievers.document_compressors import CrossEncoderReranker
+from langchain_community.cross_encoders import HuggingFaceCrossEncoder
 
 
 class DocumentService:
@@ -35,33 +39,48 @@ class DocumentService:
     def _error(self, name: str, message: str) -> ServerSentEvent:
         return self._sse("error", {"fileName": name, "message": message})
 
+    @lru_cache(maxsize=1)
+    def _get_reranker(self) -> CrossEncoderReranker:
+        """Load the cross-encoder once per process, not per request."""
+        cross_encoder = HuggingFaceCrossEncoder(model_name="BAAI/bge-reranker-v2-m3")
+        return CrossEncoderReranker(model=cross_encoder, top_n=settings.K)
+
     async def answer_question(self, message: str) -> ChatResponse:
-        matches = await self.repo.search(message, limit=settings.K)
+        fetch_limit = max(settings.K * 4, 20)
+        matches = await self.repo.search(message, limit=fetch_limit)
         if not matches:
             return ChatResponse(
                 answer="I couldn't find a relevant passage in the indexed documents.",
                 sources=[],
             )
-        context_text = "\n\n---\n\n".join(doc.page_content for doc, _ in matches)
+
+        candidate_docs = [doc for doc, _ in matches]
+        reranked_docs = await asyncio.to_thread(
+            self._get_reranker().compress_documents, candidate_docs, message
+        )
+        if not reranked_docs:
+            reranked_docs = candidate_docs[: settings.K]
+
+        context_text = "\n\n---\n\n".join(doc.page_content for doc in reranked_docs)
+
         prompt_template = ChatPromptTemplate.from_template(PROMPT_TEMPLATE)
         prompt = prompt_template.format(context=context_text, question=message)
 
         llm = ChatGoogleGenerativeAI(
             model=settings.GEMINI_MODEL,
-            temperature=0.3,
             google_api_key=settings.GEMINI_API_KEY,
         )
-        response = llm.invoke(prompt)
+        response = await llm.ainvoke(prompt)
 
         return ChatResponse(
             answer=response.text,
             sources=[
                 ChatSource(
-                    file=match.metadata["filename"],
-                    page=int(match.metadata["page"]),
-                    text=match.page_content,
+                    file=doc.metadata["filename"],
+                    page=int(doc.metadata["page"]),
+                    text=doc.page_content,
                 )
-                for match, _ in matches
+                for doc in reranked_docs
             ],
         )
 
