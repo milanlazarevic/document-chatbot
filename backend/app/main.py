@@ -17,6 +17,10 @@ async def lifespan(app: FastAPI):
     logger.info("Loading embedding model and Chroma...")
     upload_dir = Path(settings.UPLOAD_DIR)
     upload_dir.mkdir(parents=True, exist_ok=True)
+    import asyncio
+    from app.service.document_service import _get_reranker
+
+    await asyncio.to_thread(_get_reranker)
     app.state.document_repo = DocumentRepository(
         persist_dir=settings.CHROMA_PERSIST_DIR,
         collection=settings.CHROMA_COLLECTION,

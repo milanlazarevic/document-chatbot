@@ -19,6 +19,13 @@ from langchain_classic.retrievers.document_compressors import CrossEncoderRerank
 from langchain_community.cross_encoders import HuggingFaceCrossEncoder
 
 
+@lru_cache(maxsize=1)
+def _get_reranker() -> CrossEncoderReranker:
+    """Load the cross-encoder once per process, not per request."""
+    cross_encoder = HuggingFaceCrossEncoder(model_name="BAAI/bge-reranker-v2-m3")
+    return CrossEncoderReranker(model=cross_encoder, top_n=settings.K)
+
+
 class DocumentService:
     def __init__(
         self,
@@ -39,12 +46,6 @@ class DocumentService:
     def _error(self, name: str, message: str) -> ServerSentEvent:
         return self._sse("error", {"fileName": name, "message": message})
 
-    @lru_cache(maxsize=1)
-    def _get_reranker(self) -> CrossEncoderReranker:
-        """Load the cross-encoder once per process, not per request."""
-        cross_encoder = HuggingFaceCrossEncoder(model_name="BAAI/bge-reranker-v2-m3")
-        return CrossEncoderReranker(model=cross_encoder, top_n=settings.K)
-
     async def answer_question(self, message: str) -> ChatResponse:
         fetch_limit = max(settings.K * 4, 20)
         matches = await self.repo.search(message, limit=fetch_limit)
@@ -56,7 +57,7 @@ class DocumentService:
 
         candidate_docs = [doc for doc, _ in matches]
         reranked_docs = await asyncio.to_thread(
-            self._get_reranker().compress_documents, candidate_docs, message
+            _get_reranker().compress_documents, candidate_docs, message
         )
         if not reranked_docs:
             reranked_docs = candidate_docs[: settings.K]
