@@ -30,6 +30,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
                 key={`${source.file}-${source.page}`}
                 className="inline-flex items-center gap-1 rounded-full bg-accent-50 px-3 py-1 text-xs font-semibold text-slate-700"
               >
+                <span className="max-w-60 truncate">{source.text}</span>
                 📄 <span className="max-w-40 truncate">{source.file}</span>
                 <span className="text-slate-500">p. {source.page}</span>
               </span>

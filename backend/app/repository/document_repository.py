@@ -98,7 +98,7 @@ class DocumentRepository:
         logger.info("Cleared %d indexed chunks", deleted_count)
 
     async def search(
-        self, query: str, *, limit: int = 4
+        self, query: str, limit: int = 4
     ) -> list[tuple[LangchainDocument, float]]:
         """Return the closest indexed chunks for a query."""
         return await asyncio.to_thread(

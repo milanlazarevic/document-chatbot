@@ -36,7 +36,7 @@ class DocumentService:
         return self._sse("error", {"fileName": name, "message": message})
 
     async def answer_question(self, message: str) -> ChatResponse:
-        matches = await self.repo.search(message)
+        matches = await self.repo.search(message, limit=settings.K)
         if not matches:
             return ChatResponse(
                 answer="I couldn't find a relevant passage in the indexed documents.",
@@ -59,6 +59,7 @@ class DocumentService:
                 ChatSource(
                     file=match.metadata["filename"],
                     page=int(match.metadata["page"]),
+                    text=match.page_content,
                 )
                 for match, _ in matches
             ],

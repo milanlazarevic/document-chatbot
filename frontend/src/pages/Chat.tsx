@@ -120,7 +120,7 @@ function Chat() {
           type="button"
           onClick={handleNewSession}
           disabled={isLoading || isClearing}
-          className="shrink-0 rounded-full border-2 border-primary-500 px-4 py-2 text-sm font-bold text-primary-700 transition hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-300 disabled:cursor-wait disabled:opacity-60"
+          className="shrink-0 cursor-pointer hover:bg-gray-200 rounded-full border-2 border-primary-500 px-4 py-2 text-sm font-bold text-primary-700 transition hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-300 disabled:cursor-wait disabled:opacity-60"
         >
           {isClearing
             ? "Clearing documents…"
@@ -174,7 +174,7 @@ function Chat() {
                   type="button"
                   onClick={() => send(suggestion)}
                   disabled={isClearing}
-                  className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-300"
+                  className="rounded-full border cursor-pointer hover:bg-gray-200 border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-300"
                 >
                   {suggestion}
                 </button>

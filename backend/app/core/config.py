@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     CHUNK_OVERLAP: int = 100
     GEMINI_API_KEY: str
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    K: int = 8
 
 
 settings = Settings()

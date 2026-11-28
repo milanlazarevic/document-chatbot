@@ -1,6 +1,7 @@
 export type Source = {
   file: string;
   page: number;
+  text: string;
 };
 
 export type ChatMessage = {

@@ -16,6 +16,7 @@ class ChatRequest(BaseModel):
 class ChatSource(BaseModel):
     file: str
     page: int
+    text: str
 
 
 class ChatResponse(BaseModel):
