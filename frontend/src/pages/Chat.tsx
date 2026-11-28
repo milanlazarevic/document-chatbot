@@ -92,13 +92,15 @@ function Chat() {
       navigate("/");
     } catch (error) {
       setClearError(
-        error instanceof Error ? error.message : "Unable to clear the document index.",
+        error instanceof Error
+          ? error.message
+          : "Unable to clear the document index.",
       );
     }
   };
 
   return (
-    <section className="mx-auto flex h-[100dvh] w-full max-w-2xl flex-col px-4">
+    <section className="mx-auto flex h-dvh w-full max-w-2xl flex-col px-4">
       <header className="flex items-start justify-between gap-4 pt-6 pb-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-extrabold text-primary-700 sm:text-3xl">
@@ -139,7 +141,7 @@ function Chat() {
           {documents.map((name) => (
             <li
               key={name}
-              className="max-w-[14rem] truncate rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700"
+              className="max-w-56 truncate rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700"
             >
               📄 {name}
             </li>
