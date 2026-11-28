@@ -1,16 +1,15 @@
 fastapi[standard]>=0.165.0
 
+chromadb>=1.0.9
 
-chromadb>=0.5,<0.6
-posthog>=3.5,<4
-langchain-core>=0.3,<0.4
-langchain-chroma>=0.1,<0.2
-langchain-text-splitters>=0.3,<0.4
+langchain-core>=1.0
+langchain-text-splitters>=1.0
+langchain-chroma>=1.0
+langchain-huggingface>=1.0
+langchain-google-genai>=4.2.0
 
-# --- Embeddings ---
-langchain-huggingface>=0.1,<0.2
-sentence-transformers>=3.0,<4
-torch>=2.2                   
+sentence-transformers>=3.0
+torch>=2.2
 
-pypdf>=4.2,<5
-python-docx>=1.1,<2
+pypdf>=4.2
+python-docx>=1.1
